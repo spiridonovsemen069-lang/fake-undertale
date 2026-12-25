@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>PIXEL ARENA: BOSS RUSH</title>
+<style>
+  * { box-sizing: border-box; user-select: none; }
+  body {
+    background: #000;
+    color: #fff;
+    font-family: "Courier New", monospace;
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  #game {
+    width: 680px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  #top-bar {
+    width: 620px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    color: #bbb;
+  }
+  select, .small-btn {
+    background: #000;
+    color: #fff;
+    border: 2px solid #fff;
+    font-family: inherit;
+    padding: 4px 8px;
+    cursor: pointer;
+  }
+  #enemy-area {
+    height: 175px;
+    width: 620px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    border: 2px solid #444;
+    background: #090909;
+  }
+  #sprite-canvas {
+    width: 120px;
+    height: 108px;
+    image-rendering: pixelated;
+  }
+  #enemy-title {
+    font-size: 15px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    margin-top: 4px;
+  }
+  #enemy-hp-wrap {
+    width: 210px;
+    height: 12px;
+    background: #222;
+    border: 2px solid #fff;
+    margin-top: 6px;
+  }
+  #enemy-hp-bar {
+    height: 100%;
+    width: 100%;
+    background: #4ade80;
+    transition: width 0.2s;
+  }
+  #bubble {
+    position: absolute;
+    right: 18px;
+    top: 16px;
+    background: #fff;
+    color: #000;
+    padding: 7px 11px;
+    font-weight: bold;
+    font-size: 12px;
+    max-width: 190px;
+    border: 2px solid #000;
+    display: none;
+  }
+  #box {
+    width: 620px;
+    height: 180px;
+    border: 4px solid #fff;
+    background: #000;
+    position: relative;
+    padding: 16px 20px;
+    font-size: 18px;
+    line-height: 1.45;
+    overflow: hidden;
+  }
+  #canvas {
+    position: absolute;
+    inset: 0;
+    display: none;
+    image-rendering: pixelated;
+  }
+  #strike-bar {
+    display: none;
+    position: relative;
+    width: 100%;
+    height: 92px;
+    margin-top: 18px;
+    border: 3px solid #fff;
+    background: #111;
+    cursor: pointer;
+  }
+  #strike-zone {
+    position: absolute;
+    left: 44%;
+    width: 12%;
+    top: 0;
+    bottom: 0;
+    background: rgba(74, 222, 128, 0.25);
+    border-left: 2px solid #4ade80;
+    border-right: 2px solid #4ade80;
+  }
+  #strike-cursor {
+    position: absolute;
+    top: -6px;
+    bottom: -6px;
+    width: 10px;
+    background: #ef4444;
+    left: 0;
+  }
+  #stats {
+    width: 620px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: bold;
+    font-size: 16px;
+  }
+  #hp-bar-bg {
+    width: 124px;
+    height: 18px;
+    background: #7f1d1d;
+    border: 1px solid #fff;
+    display: inline-block;
+    vertical-align: middle;
+  }
+  #hp-bar { height: 100%; width: 100%; background: #facc15; }
+  #buttons { width: 620px; display: flex; justify-content: space-between; }
+  .btn {
+    width: 146px;
+    padding: 10px 0;
+    border: 3px solid #f97316;
+    color: #f97316;
+    background: #000;
+    font-family: inherit;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .btn:hover { border-color: #facc15; color: #facc15; }
+  .sub-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+  .sub-item { cursor: pointer; padding: 4px 8px; }
+  .sub-item:hover { color: #facc15; }
+  #hint { color: #777; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="top-bar">
+    <div>
+      БОСС:
+      <select id="boss-select"></select>
+      <button class="small-btn" id="sound-btn">SFX: ON</button>
+    </div>
+    <div id="progress">ЭТАП 1 / 4</div>
+  </div>
+
+  <div id="enemy-area">
+    <canvas id="sprite-canvas" width="12" height="12"></canvas>
+    <div id="enemy-title">СТРАЖ ПОДВАЛА [LOW]</div>
+    <div id="enemy-hp-wrap"><div id="enemy-hp-bar"></div></div>
+    <div id="bubble"></div>
+  </div>
+
+  <div id="box">
+    <div id="text"></div>
+    <div id="strike-bar">
+      <div id="strike-zone"></div>
+      <div id="strike-cursor"></div>
+    </div>
+    <canvas id="canvas" width="612" height="172"></canvas>
+  </div>
+
+  <div id="stats">
+    <span>ИГРОК</span>
+    <span id="lv-text">LV 1</span>
+    <span>HP <span id="hp-bar-bg"><span id="hp-bar"></span></span> <span id="hp-text">24 / 24</span></span>
+  </div>
+
+  <div id="buttons">
+    <button class="btn" data-action="FIGHT">АТАКА</button>
+    <button class="btn" data-action="ACT">ДЕЙСТВИЕ</button>
+    <button class="btn" data-action="ITEM">СУМКА</button>
+    <button class="btn" data-action="MERCY">ПОЩАДА</button>
+  </div>
+
+  <div id="hint">WASD / Стрелки — уворот • Пробел или клик — тайминг удара</div>
+</div>
+
+<script>
+const SPRITES = {
+  warden: [
+    '..WWWWWWWW..',
+    '.WGGGGGGGGW.',
+    'WGGWWGGWWGGW',
+    'WGGGGGGGGGGW',
+    'WGGYYYYYYGGW',
+    'WGGGGGGGGGGW',
+    '.WW.GGGG.WW.',
+    '.W..W..W..W.',
+    '....W..W....',
+    '...W....W...',
+    '............',
+    '............'
+  ],
+  golem: [
+    '...GGGGGG...',
+    '..GGYYYYGG..',
+    '.GGGGGGGGGG.',
+    'GGWWGGGGWWGG',
+    'GGGGGGGGGGGG',
+    'WWGGGGGGGGWW',
+    '.WW.GGGG.WW.',
+    '..W.GGGG.W..',
+    '...GGGGGG...',
+    '..GG....GG..',
+    '.GG......GG.',
+    '............'
+  ],
+  knight: [
+    'WW........WW',
+    '.WW..RR..WW.',
+    '..WWWRRWWW..',
+    '...WWWWWW...',
+    'WWWWYYYYWWWW',
+    '.WWYYYYYYWW.',
+    '..WWWWWWWW..',
+    '.WW.RRRR.WW.',
+    'WW..WW..WW..',
+    '....WW..WW..',
+    '...WW....WW.',
+    '............'
+  ],
+  king: [
+    '.YY..RR..YY.',
+    'YYY.RRRR.YYY',
+    'YYRRRRRRRRYY',
+    'YRWWWWWWWRRY',
+    'YRWWRRRRWWRY',
+    'YYRRRRRRRRYY',
+    '.YYRRRRRRYY.',
+    'RR.WWWWWW.RR',
+    'RRR.WWWW.RRR',
+    '.RR..WW..RR.',
+    '..R..RR..R..',
+    '............'
+  ]
+};
+
+const PALETTE = { W: '#ffffff', G: '#9ca3af', R: '#ef4444', Y: '#facc15' };
+
+const BOSSES = [
+  {
+    name: 'СТРАЖ ПОДВАЛА', tag: 'LOW', sprite: 'warden',
+    hp: 95, dmg: 4, mercyNeed: 2, duration: 250, spawnEvery: 18,
+    tip: 'АТК 4 / ЗАЩ 0. Медленный, но бьёт по площади.',
+    talk: 'Ты кинул монетку — страж прислушался.',
+    quotes: ['Стой!', 'Не пройдёшь!', 'Тише!'],
+    pattern: 'warden'
+  },
+  {
+    name: 'ЛЕСНОЙ ГОЛЕМ', tag: 'MID', sprite: 'golem',
+    hp: 145, dmg: 6, mercyNeed: 3, duration: 310, spawnEvery: 14,
+    tip: 'АТК 6 / ЗАЩ 1. Бросает камни по кругу.',
+    talk: 'Ты спел старую песню леса — голем замер.',
+    quotes: ['Корни держат!', 'Камень!', 'Гул!'],
+    pattern: 'golem'
+  },
+  {
+    name: 'РЫЦАРЬ ПЕПЛА', tag: 'HIGH', sprite: 'knight',
+    hp: 195, dmg: 8, mercyNeed: 4, duration: 360, spawnEvery: 11,
+    tip: 'АТК 8 / ЗАЩ 2. Резкие перекрёстные выпады.',
+    talk: 'Ты опустил клинок — рыцарь кивнул.',
+    quotes: ['Встань!', 'Удар!', 'Пепел!'],
+    pattern: 'knight'
+  },
+  {
+    name: 'КОРОЛЬ БЕЗДНЫ', tag: 'HARDCORE', sprite: 'king',
+    hp: 265, dmg: 10, mercyNeed: 99, duration: 430, spawnEvery: 8,
+    tip: 'АТК 10 / ЗАЩ 3. Только бой.',
+    talk: 'Корона не принимает пощаду.',
+    quotes: ['Тьма!', 'Пади!', 'Конец!'],
+    pattern: 'king'
+  }
+];
+
+let audioCtx = null, sfxEnabled = true;
+function beep(freq = 440, dur = 0.08, type = 'square') {
+  if (!sfxEnabled) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.value = 0.05;
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + dur);
+  } catch {}
+}
+
+const selectEl = document.getElementById('boss-select');
+const soundBtn = document.getElementById('sound-btn');
+const progressEl = document.getElementById('progress');
+const spriteCanvas = document.getElementById('sprite-canvas');
+const sctx = spriteCanvas.getContext('2d');
+const titleEl = document.getElementById('enemy-title');
+const enemyHpBar = document.getElementById('enemy-hp-bar');
+const bubbleEl = document.getElementById('bubble');
+const textEl = document.getElementById('text');
+const strikeBar = document.getElementById('strike-bar');
+const strikeCursor = document.getElementById('strike-cursor');
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const hpBar = document.getElementById('hp-bar');
+const hpText = document.getElementById('hp-text');
+const lvText = document.getElementById('lv-text');
+
+BOSSES.forEach((b, i) => {
+  const opt = document.createElement('option');
+  opt.value = i;
+  opt.textContent = `${i + 1}. ${b.name} (${b.tag})`;
+  selectEl.appendChild(opt);
+});
+
+soundBtn.onclick = () => {
+  sfxEnabled = !sfxEnabled;
+  soundBtn.textContent = `SFX: ${sfxEnabled ? 'ON' : 'OFF'}`;
+};
+
+const state = {
+  bossIdx: 0, phase: 'MENU',
+  hp: 24, maxHp: 24, lv: 1,
+  enemyHp: 95, mercy: 0, turn: 0,
+  items: [
+    { name: 'Зелье', heal: 12 },
+    { name: 'Хлеб', heal: 16 },
+    { name: 'Эликсир', heal: 14 }
+  ]
+};
+
+const player = { x: 306, y: 86, r: 6, speed: 4.0, invuln: 0 };
+const keys = {};
+let bullets = [], dodgeTimer = 0, strikePos = 0, strikeDir = 1, angleSeed = 0, animTick = 0;
+
+function drawSprite(key, bobOffset = 0, shakeX = 0) {
+  const rows = SPRITES[key];
+  sctx.clearRect(0, 0, 12, 12);
+  for (let y = 0; y < 12; y++) {
+    for (let x = 0; x < 12; x++) {
+      const ch = rows[y][x];
+      if (PALETTE[ch]) {
+        sctx.fillStyle = PALETTE[ch];
+        sctx.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+  spriteCanvas.style.transform = `translate(${shakeX}px, ${bobOffset}px)`;
+}
+
+setInterval(() => {
+  animTick++;
+  const b = currentBoss();
+  drawSprite(b.sprite, Math.sin(animTick * 0.6) * 3, 0);
+}, 120);
+
+window.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if (state.phase === 'STRIKE' && e.code === 'Space') {
+    e.preventDefault();
+    finishStrike();
+  }
+});
+window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+strikeBar.addEventListener('click', () => { if (state.phase === 'STRIKE') finishStrike(); });
+selectEl.onchange = () => loadBoss(Number(selectEl.value));
+
+function currentBoss() { return BOSSES[state.bossIdx]; }
+
+function loadBoss(idx) {
+  state.bossIdx = idx;
+  const b = currentBoss();
+  selectEl.value = idx;
+  state.enemyHp = b.hp;
+  state.mercy = 0;
+  state.turn = 0;
+  titleEl.textContent = `${b.name} [${b.tag}]`;
+  progressEl.textContent = `ЭТАП ${idx + 1} / ${BOSSES.length}`;
+  drawSprite(b.sprite, 0, 0);
+  updateUI();
+  resetMenu();
+}
+
+function updateUI() {
+  const b = currentBoss();
+  hpBar.style.width = `${Math.max(0, state.hp / state.maxHp * 100)}%`;
+  hpText.textContent = `${state.hp} / ${state.maxHp}`;
+  enemyHpBar.style.width = `${Math.max(0, state.enemyHp / b.hp * 100)}%`;
+  lvText.textContent = `LV ${state.lv}`;
+}
+
+function showText(msg, cb) {
+  state.phase = 'TEXT';
+  canvas.style.display = 'none';
+  strikeBar.style.display = 'none';
+  textEl.style.display = 'block';
+  textEl.innerHTML = msg;
+  beep(520, 0.05);
+  if (cb) setTimeout(cb, 1250);
+}
+
+function showBubble(msg) {
+  bubbleEl.textContent = msg;
+  bubbleEl.style.display = 'block';
+  setTimeout(() => bubbleEl.style.display = 'none', 1700);
+}
+
+function resetMenu() {
+  const b = currentBoss();
+  if (state.hp <= 0) return endGame('ПОРАЖЕНИЕ.');
+  if (state.enemyHp <= 0) {
+    state.lv++;
+    state.maxHp += 4;
+    state.hp = Math.min(state.maxHp, state.hp + 12);
+    updateUI();
+    if (state.bossIdx + 1 < BOSSES.length) {
+      return showText(`* <b>${b.name}</b> повержен. Следующий босс...`, () => loadBoss(state.bossIdx + 1));
+    }
+    return endGame('ПОБЕДА! Все 4 босса пройдены.');
+  }
+  state.phase = 'MENU';
+  canvas.style.display = 'none';
+  strikeBar.style.display = 'none';
+  textEl.style.display = 'block';
+  textEl.textContent = state.mercy >= b.mercyNeed
+    ? `* ${b.name} готов к пощаде.`
+    : `* ${b.name} [${b.tag}] преграждает путь.`;
+}
+
+function endGame(msg) {
+  state.phase = 'END';
+  canvas.style.display = 'none';
+  strikeBar.style.display = 'none';
+  textEl.style.display = 'block';
+  textEl.innerHTML = `${msg}<br><br><span style="color:#facc15;cursor:pointer" onclick="location.reload()">* [Сыграть снова]</span>`;
+}
+
+function shakeEnemy() {
+  const b = currentBoss();
+  let i = 0;
+  const t = setInterval(() => {
+    drawSprite(b.sprite, 0, i % 2 ? 10 : -10);
+    if (++i > 6) { clearInterval(t); drawSprite(b.sprite, 0, 0); }
+  }, 45);
+}
+
+function startStrike() {
+  state.phase = 'STRIKE';
+  textEl.style.display = 'none';
+  canvas.style.display = 'none';
+  strikeBar.style.display = 'block';
+  strikePos = 0;
+  strikeDir = 1;
+  const speed = 6.2 + state.bossIdx * 2.2;
+  function tick() {
+    if (state.phase !== 'STRIKE') return;
+    strikePos += strikeDir * speed;
+    if (strikePos >= strikeBar.clientWidth - 10) { strikePos = strikeBar.clientWidth - 10; strikeDir = -1; }
+    if (strikePos <= 0) { strikePos = 0; strikeDir = 1; }
+    strikeCursor.style.left = `${strikePos}px`;
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+function finishStrike() {
+  const ratio = strikePos / strikeBar.clientWidth;
+  const accuracy = 1 - Math.min(1, Math.abs(ratio - 0.5) * 2.4);
+  const dmg = Math.max(10, Math.round(14 + accuracy * 36));
+  state.enemyHp = Math.max(0, state.enemyHp - dmg);
+  beep(accuracy > 0.75 ? 920 : 310, 0.12);
+  shakeEnemy();
+  updateUI();
+  showText(`* Удар: <b>${dmg}</b> урона.`, () => state.enemyHp <= 0 ? resetMenu() : startDodge());
+}
+
+function startDodge() {
+  const b = currentBoss();
+  state.phase = 'DODGE';
+  state.turn++;
+  textEl.style.display = 'none';
+  strikeBar.style.display = 'none';
+  canvas.style.display = 'block';
+  player.x = canvas.width / 2;
+  player.y = canvas.height / 2;
+  bullets = [];
+  dodgeTimer = b.duration;
+  showBubble(b.quotes[state.turn % b.quotes.length]);
+  requestAnimationFrame(loop);
+}
+
+function spawnPattern() {
+  const b = currentBoss();
+  if (b.pattern === 'warden') {
+    bullets.push({ x: 24 + Math.random() * (canvas.width - 48), y: -10, vx: (Math.random() - 0.5) * 1.6, vy: 2.7, r: 6, color: '#fff' });
+  } else if (b.pattern === 'golem') {
+    angleSeed += 0.55;
+    const cx = canvas.width / 2, cy = canvas.height / 2;
+    bullets.push({ x: cx, y: cy, vx: Math.cos(angleSeed) * 3.2, vy: Math.sin(angleSeed) * 3.2, r: 6, color: '#facc15' });
+  } else if (b.pattern === 'knight') {
+    const left = Math.random() < 0.5;
+    bullets.push({ x: left ? -10 : canvas.width + 10, y: 18 + Math.random() * (canvas.height - 36), vx: left ? 4.5 : -4.5, vy: 0, r: 6, color: '#ef4444' });
+    bullets.push({ x: 30 + Math.random() * (canvas.width - 60), y: -10, vx: 0, vy: 3.7, r: 6, color: '#fff' });
+  } else {
+    const ang = Math.atan2(player.y - 10, player.x - canvas.width / 2);
+    for (const d of [-0.25, 0, 0.25]) {
+      bullets.push({ x: canvas.width / 2, y: 8, vx: Math.cos(ang + d) * 4.3, vy: Math.sin(ang + d) * 4.3, r: 6, color: '#ef4444' });
+    }
+    bullets.push({ x: Math.random() < 0.5 ? -8 : canvas.width + 8, y: Math.random() * canvas.height, vx: Math.random() < 0.5 ? 4.9 : -4.9, vy: (Math.random() - 0.5) * 2, r: 6, color: '#facc15' });
+  }
+}
+
+const HEART_MAP = [
+  '.RR.RR.',
+  'RRRRRRR',
+  'RRRRRRR',
+  '.RRRRR.',
+  '..RRR..',
+  '...R...'
+];
+function drawPixelHeart(x, y) {
+  if (player.invuln > 0 && Math.floor(player.invuln / 3) % 2 === 0) return;
+  const px = 2;
+  const ox = Math.round(x - (HEART_MAP[0].length * px) / 2);
+  const oy = Math.round(y - (HEART_MAP.length * px) / 2);
+  ctx.fillStyle = '#ef4444';
+  for (let r = 0; r < HEART_MAP.length; r++) {
+    for (let c = 0; c < HEART_MAP[r].length; c++) {
+      if (HEART_MAP[r][c] === 'R') ctx.fillRect(ox + c * px, oy + r * px, px, px);
+    }
+  }
+}
+
+function loop() {
+  if (state.phase !== 'DODGE') return;
+  const b = currentBoss();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (keys['arrowleft'] || keys['a']) player.x -= player.speed;
+  if (keys['arrowright'] || keys['d']) player.x += player.speed;
+  if (keys['arrowup'] || keys['w']) player.y -= player.speed;
+  if (keys['arrowdown'] || keys['s']) player.y += player.speed;
+  player.x = Math.max(14, Math.min(canvas.width - 14, player.x));
+  player.y = Math.max(14, Math.min(canvas.height - 14, player.y));
+  if (player.invuln > 0) player.invuln--;
+
+  if (dodgeTimer % b.spawnEvery === 0) spawnPattern();
+
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const bl = bullets[i];
+    bl.x += bl.vx; bl.y += bl.vy;
+    ctx.fillStyle = bl.color;
+    ctx.fillRect(Math.round(bl.x - bl.r), Math.round(bl.y - bl.r), bl.r * 2, bl.r * 2);
+
+    if (Math.hypot(bl.x - player.x, bl.y - player.y) < bl.r + player.r - 1 && player.invuln === 0) {
+      state.hp = Math.max(0, state.hp - b.dmg);
+      player.invuln = Math.max(18, 34 - state.bossIdx * 4);
+      beep(150, 0.14, 'sawtooth');
+      updateUI();
+      if (state.hp <= 0) return endGame(`ПОРАЖЕНИЕ от ${b.name}.`);
+    }
+    if (bl.y < -40 || bl.y > canvas.height + 40 || bl.x < -50 || bl.x > canvas.width + 50) bullets.splice(i, 1);
+  }
+
+  drawPixelHeart(player.x, player.y);
+
+  if (--dodgeTimer <= 0) resetMenu();
+  else requestAnimationFrame(loop);
+}
+
+document.querySelectorAll('.btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (state.phase !== 'MENU') return;
+    const action = btn.dataset.action;
+    const b = currentBoss();
+
+    if (action === 'FIGHT') return startStrike();
+    if (action === 'ACT') {
+      state.phase = 'SUB';
+      textEl.innerHTML = `<div class="sub-list">
+        <div class="sub-item" onclick="doAct('check')">* Осмотреть</div>
+        <div class="sub-item" onclick="doAct('talk')">* Поговорить</div>
+      </div>`;
+    } else if (action === 'ITEM') {
+      if (!state.items.length) return showText('* Сумка пуста.', resetMenu);
+      state.phase = 'SUB';
+      textEl.innerHTML = `<div class="sub-list">` +
+        state.items.map((it, i) => `<div class="sub-item" onclick="useItem(${i})">* ${it.name} (+${it.heal} HP)</div>`).join('') +
+        `</div>`;
+    } else if (action === 'MERCY') {
+      if (state.mercy >= b.mercyNeed) {
+        state.hp = Math.min(state.maxHp, state.hp + 10);
+        if (state.bossIdx + 1 < BOSSES.length) {
+          showText(`* <b>${b.name}</b> пощадил тебя.`, () => loadBoss(state.bossIdx + 1));
+        } else {
+          endGame('МИРНЫЙ ФИНАЛ.');
+        }
+      } else {
+        showText('* Пока рано.', startDodge);
+      }
+    }
+  });
+});
+
+window.doAct = type => {
+  const b = currentBoss();
+  if (type === 'check') showText(`* ${b.name}: ${b.tip}`, startDodge);
+  else { state.mercy++; showText(`* ${b.talk}`, startDodge); }
+};
+
+window.useItem = idx => {
+  const it = state.items.splice(idx, 1)[0];
+  state.hp = Math.min(state.maxHp, state.hp + it.heal);
+  beep(660, 0.1);
+  updateUI();
+  showText(`* Использовано: ${it.name}.`, startDodge);
+};
+
+loadBoss(0);
+</script>
+</body>
+</html>
